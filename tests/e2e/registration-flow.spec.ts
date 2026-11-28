@@ -50,27 +50,44 @@ test("publicar, registrar, recibir la entrada y validar el ingreso", async ({ pa
     const eventForm = page.locator("form").filter({ has: page.getByRole("heading", { name: "Nuevo evento" }) });
     await eventForm.getByLabel("Título").fill(eventTitle);
     await eventForm.getByLabel("Descripción").fill("Prueba integral de acceso.");
-    const start = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-    const localStart = new Date(start.getTime() - start.getTimezoneOffset() * 60_000)
-      .toISOString().slice(0, 16);
-    await eventForm.getByLabel("Fecha y hora").fill(localStart);
+    const hour = 3_600_000;
+    const utcInput = (hours: number) => new Date(Date.now() + hours * hour).toISOString().slice(0, 16);
+    await eventForm.getByLabel("Zona horaria").selectOption("America/New_York");
+    await eventForm.getByLabel("Fecha y hora", { exact: true }).fill("2026-03-08T02:30");
+    await expect(eventForm.getByText("Este horario no existe en la zona seleccionada.")).toBeVisible();
+    await eventForm.getByLabel("Fecha y hora", { exact: true }).fill("2026-11-01T01:30");
+    const repeatedTime = eventForm.getByLabel(/Esta hora ocurre dos veces/);
+    await expect(repeatedTime.getByRole("option")).toHaveCount(3);
+    await repeatedTime.selectOption({ label: "Segunda · 06:30 UTC" });
+    await eventForm.getByLabel("Zona horaria").selectOption("UTC");
+    await expect(eventForm.getByLabel("Fecha y hora", { exact: true })).toHaveValue("2026-11-01T06:30");
+    await eventForm.getByLabel("Fecha y hora").fill(utcInput(2));
+    await eventForm.getByLabel("Cierre del registro").fill(utcInput(2));
+    await eventForm.getByLabel("Apertura de ingreso").fill(utcInput(-1));
+    await eventForm.getByLabel("Cierre de ingreso").fill(utcInput(3));
     await eventForm.getByLabel("Lugar").fill("Sala E2E");
     await eventForm.getByLabel("Aforo máximo del evento").fill("2");
-    await eventForm.getByLabel("Estado").selectOption("published");
     await eventForm.getByRole("button", { name: "Guardar evento" }).click();
     await expect(page.getByText("Evento creado.")).toBeVisible();
 
     const eventCard = page.locator("article").filter({ hasText: eventTitle });
     await expect(eventCard).toBeVisible();
-    const registrationUrl = await eventCard.getByRole("link", { name: "Abrir registro" }).getAttribute("href");
-    expect(registrationUrl).toMatch(/^\/eventos\/[0-9a-f-]{36}\/registro$/);
-
+    await eventCard.getByRole("button", { name: "Editar", exact: true }).click();
+    const editForm = page.locator("form").filter({ has: page.getByRole("heading", { name: "Editar evento" }) });
+    await editForm.getByLabel("Estado").selectOption("published");
+    await editForm.getByRole("button", { name: "Guardar evento" }).click();
+    await expect(page.getByText(/Para publicar, el evento y al menos un tipo de entrada deben tener cupo/)).toBeVisible();
     const ticketSection = page.getByRole("heading", { name: "Nuevos tipos de entrada" }).locator("..");
     await ticketSection.getByLabel("Evento").selectOption({ label: eventTitle });
     await ticketSection.getByLabel("Nueva entrada").fill(ticketType);
     await ticketSection.getByLabel("Capacidad").fill("2");
     await ticketSection.getByRole("button", { name: "Agregar entrada" }).click();
     await expect(ticketSection.getByText(ticketType)).toBeVisible();
+
+    await editForm.getByRole("button", { name: "Guardar evento" }).click();
+    await expect(page.getByText("Evento actualizado.")).toBeVisible();
+    const registrationUrl = await eventCard.getByRole("link", { name: "Abrir registro" }).getAttribute("href");
+    expect(registrationUrl).toMatch(/^\/eventos\/[0-9a-f-]{36}\/registro$/);
 
     await page.goto(registrationUrl!);
     await expect(page.getByRole("heading", { name: eventTitle })).toBeVisible();

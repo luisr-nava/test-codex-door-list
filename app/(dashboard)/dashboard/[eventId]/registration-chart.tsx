@@ -10,11 +10,11 @@ type RegistrationChartProps = {
 const dateFormatter = new Intl.DateTimeFormat("es-AR", {
   day: "numeric",
   month: "short",
-  timeZone: "America/Argentina/Buenos_Aires",
+  timeZone: "UTC",
 });
 
 function formatDay(date: string) {
-  return dateFormatter.format(new Date(`${date}T12:00:00-03:00`));
+  return dateFormatter.format(new Date(`${date}T00:00:00Z`));
 }
 
 export function RegistrationChart({ state, publishedAt, days }: RegistrationChartProps) {

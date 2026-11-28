@@ -28,6 +28,7 @@ function isPublicTicket(value: unknown): value is PublicTicket {
       && candidate.event
       && typeof candidate.event.title === "string"
       && typeof candidate.event.startsAt === "string"
+      && typeof candidate.event.timeZone === "string"
       && typeof candidate.event.venue === "string"
       && candidate.ticketType
       && typeof candidate.ticketType.name === "string",
@@ -43,6 +44,7 @@ function isPublicEventRegistration(value: unknown): value is PublicEventRegistra
       && typeof candidate.event.title === "string"
       && typeof candidate.event.description === "string"
       && typeof candidate.event.startsAt === "string"
+      && typeof candidate.event.timeZone === "string"
       && typeof candidate.event.venue === "string"
       && Array.isArray(candidate.ticketTypes)
       && candidate.ticketTypes.every((ticket) => (
@@ -61,6 +63,7 @@ function isPublicEvent(value: unknown): value is PublicEvent {
       && typeof candidate.title === "string"
       && typeof candidate.description === "string"
       && typeof candidate.startsAt === "string"
+      && typeof candidate.timeZone === "string"
       && typeof candidate.venue === "string",
   );
 }

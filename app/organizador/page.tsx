@@ -3,9 +3,16 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import type { Session } from "@supabase/supabase-js";
-import { formatEventDateTime, toLocalDateTime } from "@/lib/date-time";
+import {
+  createEventTimeFormatter,
+  formatEventDateTime,
+  getEventTimeChoices,
+  initialEventTimeZone,
+  toLocalDateTime,
+} from "@/lib/date-time";
 import { createSupabaseClient } from "@/lib/supabase/client";
 import {
+  eventColumns,
   mapEvent,
   mapTicketType,
   toEventRecord,
@@ -17,13 +24,40 @@ const emptyEvent = {
   title: "",
   description: "",
   startsAt: "",
+  timeZone: initialEventTimeZone,
+  registrationClosesAt: "",
+  checkInOpensAt: "",
+  checkInClosesAt: "",
   venue: "",
   maxCapacity: "",
   status: "draft" as Event["status"],
 };
 
+const calendarFields = [
+  { name: "startsAt", label: "Fecha y hora" },
+  { name: "registrationClosesAt", label: "Cierre del registro" },
+  { name: "checkInOpensAt", label: "Apertura de ingreso" },
+  { name: "checkInClosesAt", label: "Cierre de ingreso" },
+] as const;
+
+type CalendarField = (typeof calendarFields)[number]["name"];
+type TimeChoices = Partial<Record<CalendarField, string>>;
+const timeZones = Array.from(new Set([initialEventTimeZone, "UTC", ...Intl.supportedValuesOf("timeZone")])).sort();
+
+function selectedInstant(choices: string[], selected?: string) {
+  if (choices.length === 1) return choices[0];
+  return selected && choices.includes(selected) ? selected : null;
+}
+
 function readableError(error: { message: string } | null) {
   if (!error) return "Ocurrió un error inesperado.";
+  if (error.message === "EVENT_PUBLICATION_REQUIRES_CAPACITY") {
+    return "Para publicar, el evento y al menos un tipo de entrada deben tener cupo disponible. Guardá el borrador y revisá los tipos de entrada.";
+  }
+  if (error.message === "EVENT_CALENDAR_REQUIRED" || error.message.includes("events_check_in_window_is_valid")) {
+    return "Revisá el cierre del registro y la ventana de ingreso. La apertura debe ser anterior al cierre.";
+  }
+  if (error.message === "EVENT_TIME_ZONE_INVALID") return "Seleccioná una zona horaria válida.";
   if (error.message.includes("combined ticket capacity")) {
     return "El aforo total de los tipos de entrada supera el límite del evento.";
   }
@@ -50,6 +84,7 @@ export default function OrganizerPage() {
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [editingEventId, setEditingEventId] = useState<string | null>(null);
   const [eventForm, setEventForm] = useState(emptyEvent);
+  const [timeChoices, setTimeChoices] = useState<TimeChoices>({});
   const [ticketForm, setTicketForm] = useState({
     id: "",
     name: "",
@@ -68,6 +103,18 @@ export default function OrganizerPage() {
     events.find((event) => event.id === selectedEventId) ?? null;
   const editingEvent =
     events.find((event) => event.id === editingEventId) ?? null;
+  const eventFormatter = useMemo(() => createEventTimeFormatter(eventForm.timeZone), [eventForm.timeZone]);
+  const { startsAt, registrationClosesAt, checkInOpensAt, checkInClosesAt } = eventForm;
+  const calendarChoices = useMemo(() => {
+    const choicesFor = (value: string) => eventFormatter && value ? getEventTimeChoices(value, eventFormatter) : [];
+    return {
+      startsAt: choicesFor(startsAt),
+      registrationClosesAt: choicesFor(registrationClosesAt),
+      checkInOpensAt: choicesFor(checkInOpensAt),
+      checkInClosesAt: choicesFor(checkInClosesAt),
+    };
+  }, [eventFormatter, startsAt, registrationClosesAt, checkInOpensAt, checkInClosesAt]);
+  const publishing = eventForm.status === "published" && editingEvent?.status !== "published";
   const selectedTickets = useMemo(
     () => tickets.filter((ticket) => ticket.eventId === selectedEventId),
     [tickets, selectedEventId],
@@ -93,7 +140,7 @@ export default function OrganizerPage() {
     if (!user) return null;
     const { data: eventsData, error: eventsError } = await supabase
       .from("events")
-      .select("id, title, description, starts_at, venue, max_capacity, status")
+      .select(eventColumns)
       .eq("owner_id", user.id)
       .order("starts_at");
 
@@ -149,11 +196,26 @@ export default function OrganizerPage() {
   }
 
   function editEvent(event: Event) {
+    const formatter = createEventTimeFormatter(event.timeZone);
+    if (!formatter) {
+      setMessage("No pudimos interpretar la zona horaria guardada para este evento.");
+      return;
+    }
+    const choices: TimeChoices = {};
+    for (const { name } of calendarFields) {
+      const instant = event[name];
+      if (instant) choices[name] = new Date(instant).toISOString().slice(0, 16) + ":00.000Z";
+    }
+    setTimeChoices(choices);
     setEditingEventId(event.id);
     setEventForm({
       title: event.title,
       description: event.description,
-      startsAt: toLocalDateTime(event.startsAt),
+      startsAt: toLocalDateTime(event.startsAt, formatter),
+      timeZone: event.timeZone,
+      registrationClosesAt: toLocalDateTime(event.registrationClosesAt, formatter),
+      checkInOpensAt: toLocalDateTime(event.checkInOpensAt, formatter),
+      checkInClosesAt: toLocalDateTime(event.checkInClosesAt, formatter),
       venue: event.venue,
       maxCapacity: String(event.maxCapacity),
       status: event.status,
@@ -164,7 +226,23 @@ export default function OrganizerPage() {
   function startNewEvent() {
     setEditingEventId(null);
     setEventForm(emptyEvent);
+    setTimeChoices({});
     setMessage("");
+  }
+
+  function changeTimeZone(timeZone: string) {
+    const formatter = createEventTimeFormatter(timeZone);
+    if (!formatter) return;
+    const nextForm = { ...eventForm, timeZone };
+    const nextChoices: TimeChoices = {};
+    for (const { name } of calendarFields) {
+      const instant = selectedInstant(calendarChoices[name], timeChoices[name]);
+      if (!instant) continue;
+      nextForm[name] = toLocalDateTime(instant, formatter);
+      nextChoices[name] = instant;
+    }
+    setEventForm(nextForm);
+    setTimeChoices(nextChoices);
   }
 
   async function copyRegistrationLink(eventId: string) {
@@ -203,28 +281,45 @@ export default function OrganizerPage() {
 
   async function saveEvent(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const resolved: Record<CalendarField, string | null> = {
+      startsAt: null, registrationClosesAt: null, checkInOpensAt: null, checkInClosesAt: null,
+    };
+    for (const { name, label } of calendarFields) {
+      if (!eventForm[name]) continue;
+      const instant = selectedInstant(calendarChoices[name], timeChoices[name]);
+      if (!instant) {
+        setMessage(calendarChoices[name].length > 1
+          ? `Elegí cuál de las dos horas corresponde a «${label}».`
+          : `El horario de «${label}» no existe en la zona seleccionada. Elegí otro.`);
+        return;
+      }
+      const saved = editingEvent?.[name];
+      resolved[name] = saved && new Date(saved).toISOString().slice(0, 16) === instant.slice(0, 16) ? saved : instant;
+    }
+    if (!resolved.startsAt) return;
+    if (Boolean(resolved.checkInOpensAt) !== Boolean(resolved.checkInClosesAt)
+      || (resolved.checkInOpensAt && resolved.checkInClosesAt
+        && Date.parse(resolved.checkInOpensAt) >= Date.parse(resolved.checkInClosesAt))) {
+      setMessage("Completá la apertura y el cierre de ingreso. La apertura debe ser anterior al cierre.");
+      return;
+    }
     setSaving(true);
     setMessage("");
     const payload = toEventRecord({
       title: eventForm.title.trim(),
       description: eventForm.description.trim(),
-      startsAt: new Date(eventForm.startsAt).toISOString(),
+      ...resolved,
+      startsAt: resolved.startsAt,
+      timeZone: eventForm.timeZone,
       venue: eventForm.venue.trim(),
       maxCapacity: Number(eventForm.maxCapacity),
       status: eventForm.status,
+      ownerId: editingEvent ? undefined : session?.user.id,
     });
     try {
       const result = editingEvent
         ? await supabase.from("events").update(payload).eq("id", editingEvent.id)
-        : await supabase.from("events").insert(toEventRecord({
-            title: eventForm.title.trim(),
-            description: eventForm.description.trim(),
-            startsAt: new Date(eventForm.startsAt).toISOString(),
-            venue: eventForm.venue.trim(),
-            maxCapacity: Number(eventForm.maxCapacity),
-            status: eventForm.status,
-            ownerId: session?.user.id,
-          }));
+        : await supabase.from("events").insert(payload);
       if (result.error) {
         setMessage(readableError(result.error));
         return;
@@ -232,6 +327,7 @@ export default function OrganizerPage() {
       await loadOrganizerData();
       setEditingEventId(null);
       setEventForm(emptyEvent);
+      setTimeChoices({});
       setMessage(editingEvent ? "Evento actualizado." : "Evento creado.");
     } catch {
       setMessage("No pudimos completar la operación. Intenta nuevamente.");
@@ -479,19 +575,55 @@ export default function OrganizerPage() {
                 className="field min-h-24 resize-y"
               />
             </label>
-            <div className="mt-5 grid gap-5 sm:grid-cols-2">
-              <label className="text-sm font-medium text-zinc-200">
-                Fecha y hora
-                <input
-                  required
-                  type="datetime-local"
-                  value={eventForm.startsAt}
-                  onChange={(e) =>
-                    setEventForm({ ...eventForm, startsAt: e.target.value })
-                  }
-                  className="field"
-                />
+            <fieldset className="mt-5 border-t border-white/10 pt-4">
+              <legend className="pr-2 text-sm font-semibold text-zinc-100">Horarios del evento</legend>
+              <label className="block text-sm font-medium text-zinc-200">
+                Zona horaria
+                <select className="field select-field" value={eventForm.timeZone} onChange={(e) => changeTimeZone(e.target.value)}>
+                  {!timeZones.includes(eventForm.timeZone) && <option value={eventForm.timeZone}>{eventForm.timeZone}</option>}
+                  {timeZones.map((timeZone) => <option key={timeZone} value={timeZone}>{timeZone}</option>)}
+                </select>
               </label>
+              <div className="mt-5 grid gap-5 sm:grid-cols-2">
+                {calendarFields.map(({ name, label }) => {
+                  const choices = calendarChoices[name];
+                  const invalidTime = Boolean(eventForm[name] && choices.length === 0);
+                  return (
+                    <div key={name} className="min-w-0">
+                      <label className="text-sm font-medium text-zinc-200">
+                        {label}
+                        <input
+                          required={name === "startsAt" || publishing}
+                          type="datetime-local"
+                          value={eventForm[name]}
+                          onChange={(e) => {
+                            setEventForm({ ...eventForm, [name]: e.target.value });
+                            setTimeChoices({ ...timeChoices, [name]: undefined });
+                          }}
+                          aria-invalid={invalidTime || undefined}
+                          aria-describedby={invalidTime ? `${name}-error` : undefined}
+                          className="field"
+                        />
+                      </label>
+                      {invalidTime && <p id={`${name}-error`} className="mt-2 text-sm text-rose-300">Este horario no existe en la zona seleccionada.</p>}
+                      {choices.length > 1 && (
+                        <label className="mt-2 block text-sm font-medium text-zinc-200">
+                          Esta hora ocurre dos veces. Elegí cuál usar para {label.toLowerCase()}.
+                          <select required className="field select-field" value={timeChoices[name] ?? ""} onChange={(e) => setTimeChoices({ ...timeChoices, [name]: e.target.value })}>
+                            <option value="">Elegir horario</option>
+                            {choices.map((choice, index) => <option key={choice} value={choice}>{index === 0 ? "Primera" : "Segunda"} · {choice.slice(11, 16)} UTC</option>)}
+                          </select>
+                        </label>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              {editingEvent?.status === "published" && !editingEvent.checkInOpensAt && (
+                <p className="mt-4 text-sm text-amber-300">Configurá la ventana de ingreso para poder validar entradas en puerta.</p>
+              )}
+            </fieldset>
+            <div className="mt-5">
               <label className="text-sm font-medium text-zinc-200">
                 Lugar
                 <input
@@ -548,6 +680,7 @@ export default function OrganizerPage() {
                 </button>
               )}
             </div>
+            {!editingEvent && <p className="mt-3 text-sm text-zinc-400">Guardá el borrador para crear un tipo de entrada con cupo antes de publicar.</p>}
           </form>
           <section className="rounded-3xl border border-white/10 bg-white/[0.055] p-6 sm:p-8">
             <h2 className="text-xl font-bold">Nuevos tipos de entrada</h2>
@@ -725,7 +858,7 @@ export default function OrganizerPage() {
                     <div>
                       <dt className="text-xs text-zinc-500">Fecha y hora</dt>
                       <dd className="mt-1 font-medium text-zinc-200">
-                        {formatEventDateTime(event.startsAt, "medium")}
+                        {formatEventDateTime(event.startsAt, event.timeZone, "medium")}
                       </dd>
                     </div>
                     <div>
@@ -753,6 +886,9 @@ export default function OrganizerPage() {
                       </div>
                     </div>
                   </dl>
+                  {event.status === "published" && !assignedCapacityByEvent.has(event.id) && (
+                    <p className="mt-3 text-sm text-amber-300">Este evento publicado no tiene tipos de entrada. Revisalo antes de volver a publicarlo.</p>
+                  )}
                   <div className="mt-4 flex flex-wrap gap-3">
                     <button
                       type="button"

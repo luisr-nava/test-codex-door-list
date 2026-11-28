@@ -4,7 +4,7 @@
 
 - El acceso al panel requiere una sesión Supabase; permite iniciar sesión, crear cuenta y cerrar sesión.
 - Un organizador solo puede consultar, crear, modificar y eliminar sus propios eventos.
-- Un evento tiene título, descripción, fecha/hora, lugar, aforo máximo y estado `draft` o `published`.
+- Un evento tiene título, descripción, lugar, aforo máximo y estado `draft` o `published`. Su calendario incluye inicio, zona horaria IANA, cierre del registro y ventana de ingreso. Los horarios se muestran en la zona del evento.
 - El organizador puede editar eventos, administrar sus tipos de entrada y eliminar eventos propios con cero entradas vendidas.
 - Si el evento tiene al menos una entrada emitida, PostgreSQL rechaza su eliminación y el panel informa el total exacto. El recuento incluye las entradas usadas y revocadas de todos los tipos. Los registros sin entrada emitida aportan cero.
 - Si la emisión se confirma primero durante un intento de eliminación, el evento y la entrada se conservan. Si el borrado se confirma primero, el registro en curso recibe el resultado de evento no disponible.
@@ -13,12 +13,12 @@
 - Cada tipo de entrada tiene nombre y capacidad positiva; el nombre es único dentro del evento.
 - La suma de capacidades de los tipos de entrada no puede superar el aforo del evento.
 - Un tipo de entrada no puede trasladarse a otro evento y el propietario de un evento no puede cambiarse.
-- El enlace público se ofrece cuando la regla de registro abierto de PostgreSQL determina que el evento publicado no pasó, comparado por día en Buenos Aires.
+- Para publicar o republicar se exige un calendario completo, aforo global restante y al menos un tipo de entrada con plazas disponibles. Los estados históricos se conservan durante la migración. El panel avisa cuando un evento publicado carece de tipos de entrada.
 - La landing `/` lista únicamente esos eventos publicados con registro abierto; el panel privado del organizador está en `/organizador`.
 
 ## Registro público
 
-- Solo se muestra un evento publicado cuya fecha en `America/Argentina/Buenos_Aires` sea hoy o futura.
+- La cartelera y el registro público muestran un evento publicado hasta su cierre de registro exclusivo, aunque se haya agotado el cupo.
 - El asistente debe elegir un tipo disponible, informar nombre y email.
 - El nombre se recorta y admite entre 1 y 160 caracteres.
 - El email se normaliza a minúsculas, se recorta y debe tener formato válido y entre 3 y 320 caracteres.
@@ -29,7 +29,7 @@
 - Al confirmar, se emite exactamente una entrada asociada al registro. Su código público tiene 64 caracteres hexadecimales impredecibles y se muestra como QR.
 - Tras la emisión, se envía a la dirección registrada un email con el nombre del evento, fecha, lugar y el QR embebido. Un fallo del proveedor de correo no revierte el registro ni la entrada ya confirmados; se informa al asistente para que pueda conservar su entrada desde la pantalla.
 - Una entrada puede estar `valid`, `used` o `revoke`. La consulta pública de una entrada solo acepta su código secreto, sin acceso por identificadores secuenciales ni lectura directa de la tabla.
-- El organizador autenticado puede escanear o ingresar el código de respaldo de una entrada de su evento. El primer check-in de una entrada `valid` la marca `used`; un segundo intento se informa como usada. Los códigos ajenos, inexistentes o revocados se informan como no encontrados.
+- El organizador autenticado puede ingresar una entrada válida desde la apertura de ingreso inclusive hasta el cierre exclusivo. Si el evento todavía no tiene ventana, el panel requiere configurarla. Un check-in confirmado marca la entrada `used`. Un nuevo intento se informa como entrada usada. Los códigos ajenos, inexistentes o revocados se informan como no encontrados.
 - Si no quedan plazas, la página muestra el estado de entradas agotadas.
 
 ## Flujos observados

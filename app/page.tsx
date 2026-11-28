@@ -64,7 +64,7 @@ function EventRow({ event }: { event: PublicEventSummary }) {
       <dl className="grid gap-5 sm:grid-cols-2 sm:gap-8 lg:grid-cols-1 lg:gap-5">
         <div className="min-w-0">
           <dt className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Fecha y hora</dt>
-          <dd className="mt-2 font-semibold leading-6 text-zinc-100 tabular-nums">{formatEventDateTime(event.startsAt)}</dd>
+          <dd className="mt-2 font-semibold leading-6 text-zinc-100 tabular-nums">{formatEventDateTime(event.startsAt, event.timeZone)}</dd>
         </div>
         <div className="min-w-0">
           <dt className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Lugar</dt>

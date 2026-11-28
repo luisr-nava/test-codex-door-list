@@ -33,7 +33,7 @@ export async function sendTicketEmail(ticket: PublicTicket) {
     type: "png",
     color: { dark: "#18181b", light: "#ffffff" },
   });
-  const eventDate = formatEventDateTime(ticket.event.startsAt);
+  const eventDate = formatEventDateTime(ticket.event.startsAt, ticket.event.timeZone);
   const eventName = escapeHtml(ticket.event.title);
   const venue = escapeHtml(ticket.event.venue);
   const attendeeName = escapeHtml(ticket.attendee.name);

@@ -69,7 +69,7 @@ export default async function PublicTicketPage({
             <dl className="mt-5 space-y-3 text-sm">
               <div><dt className="text-zinc-500">Asistente</dt><dd className="mt-1 font-medium text-zinc-100">{ticket.attendee.name}</dd></div>
               <div><dt className="text-zinc-500">Email</dt><dd className="mt-1 font-medium text-zinc-100">{ticket.attendee.email}</dd></div>
-              <div><dt className="text-zinc-500">Fecha y hora</dt><dd className="mt-1 font-medium leading-6 text-zinc-100">{formatEventDateTime(ticket.event.startsAt)}</dd></div>
+              <div><dt className="text-zinc-500">Fecha y hora</dt><dd className="mt-1 font-medium leading-6 text-zinc-100">{formatEventDateTime(ticket.event.startsAt, ticket.event.timeZone)}</dd></div>
               <div><dt className="text-zinc-500">Lugar</dt><dd className="mt-1 font-medium text-zinc-100">{ticket.event.venue}</dd></div>
             </dl>
           </div>

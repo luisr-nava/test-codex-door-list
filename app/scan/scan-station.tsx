@@ -93,7 +93,17 @@ export function ScanStation() {
         body: JSON.stringify(body),
       });
       if (response.ok || response.status === 409) {
-        const data: CheckInResponse = await response.json();
+        const data: CheckInResponse | { error: string } = await response.json();
+        if ("error" in data) {
+          if (data.error === "CHECK_IN_NOT_CONFIGURED") {
+            setCameraMessage("Configurá la ventana de ingreso de este evento en el panel del organizador.");
+          } else if (data.error === "CHECK_IN_CLOSED") {
+            setCameraMessage("El ingreso está fuera del horario configurado para este evento.");
+          } else {
+            setCameraMessage("No pudimos validar la entrada. Intentá nuevamente.");
+          }
+          return;
+        }
         if (data.status !== "valid" && data.status !== "used") throw new Error("Invalid result");
         setResult(data);
         if (source === "email") {

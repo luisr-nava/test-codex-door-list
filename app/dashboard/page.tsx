@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { formatEventDateTime } from "@/lib/date-time";
 import { createSupabaseClient } from "@/lib/supabase/client";
-import { mapEvent } from "@/lib/supabase/mappers";
+import { eventColumns, mapEvent } from "@/lib/supabase/mappers";
 import type { Event } from "@/lib/types";
 
 export default function DashboardPage() {
@@ -26,7 +26,7 @@ export default function DashboardPage() {
 
       const { data, error } = await supabase
         .from("events")
-        .select("id, title, description, starts_at, venue, max_capacity, status")
+        .select(eventColumns)
         .eq("owner_id", user.id)
         .order("starts_at");
 
@@ -73,7 +73,7 @@ export default function DashboardPage() {
                 </div>
                 <p className="mt-3 line-clamp-2 text-sm leading-6 text-zinc-400">{event.description}</p>
                 <dl className="mt-5 grid gap-3 text-sm">
-                  <div><dt className="text-zinc-500">Fecha y hora</dt><dd className="mt-1 font-medium">{formatEventDateTime(event.startsAt, "medium")}</dd></div>
+                  <div><dt className="text-zinc-500">Fecha y hora</dt><dd className="mt-1 font-medium">{formatEventDateTime(event.startsAt, event.timeZone, "medium")}</dd></div>
                   <div><dt className="text-zinc-500">Lugar</dt><dd className="mt-1 font-medium">{event.venue}</dd></div>
                 </dl>
                 <p className="mt-5 text-sm font-semibold text-violet-300">Ver asistentes y aforo →</p>

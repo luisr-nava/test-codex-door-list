@@ -38,6 +38,9 @@ export async function POST(request: Request, { params }: RouteContext) {
     if (data.code === "EVENT_NOT_FOUND") return Response.json({ error: "EVENT_NOT_FOUND" }, { status: 404 });
     if (data.code === "UNAUTHORIZED") return Response.json({ error: "UNAUTHORIZED" }, { status: 401 });
     if (data.code === "NOT_FOUND") return Response.json({ error: "NOT_FOUND" }, { status: 404 });
+    if (data.code === "CHECK_IN_NOT_CONFIGURED" || data.code === "CHECK_IN_CLOSED") {
+      return Response.json({ error: data.code }, { status: 409 });
+    }
     if (data.code !== "VALID" && data.code !== "USED") throw new Error("Unknown check-in result");
     const response: CheckInResponse = {
       status: data.code === "VALID" ? "valid" : "used",

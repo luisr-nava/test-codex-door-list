@@ -39,7 +39,7 @@
   código servidor.
 - `lib/types.ts`: tipos de dominio y contratos compartidos entre UI, API y
   correo.
-- `lib/date-time.ts`: formateo compartido de fechas de eventos en Buenos Aires.
+- `lib/date-time.ts` formatea fechas en la zona del evento y resuelve horarios locales a instantes UTC. El panel pide elegir una ocurrencia cuando un horario se repite por un cambio de huso.
 - `lib/export/attendees-csv.ts`: filtra tickets vendibles y genera el CSV de
   asistentes con BOM UTF-8 y escape compatible con Excel.
 - `lib/supabase/mappers.ts`: traducción entre modelos de dominio en `camelCase`
@@ -55,12 +55,13 @@
 
 ## Flujo de alto nivel
 
-La landing pública consulta las RPC que centralizan la regla de registro abierto
-según el día de Buenos Aires. El panel en `/organizador` autentica al
+La landing y el registro público consultan RPC que usan el cierre explícito de
+cada evento. El panel en `/organizador` autentica al
 organizador con Supabase Auth y consulta directamente `events` y `ticket_types`.
 El formulario público usa la API de registro para leer disponibilidad, crear el
-registro y emitir una entrada; PostgreSQL conserva la validación final de
-disponibilidad y unicidad. Tras emitirla, el Route Handler obtiene la entrada
+registro y emitir una entrada. PostgreSQL conserva la validación final de
+vigencia, disponibilidad y unicidad, y valida el calendario y el cupo al publicar.
+Tras emitirla, el Route Handler obtiene la entrada
 por su código secreto y envía un email con QR inline mediante Resend. La entrada
 pública se consulta exclusivamente por su código secreto.
 
@@ -69,8 +70,9 @@ pública se consulta exclusivamente por su código secreto.
 `/scan` ofrece la cámara trasera mediante `qr-scanner` y un ingreso manual del
 código de respaldo. El navegador envía el código opaco a
 `POST /api/events/[eventId]/check-in` con la sesión del organizador. La RPC
-`check_in_ticket` comprueba propiedad del evento y bloquea la fila antes de
-marcar el ticket `used` con `checked_in_at`. El panel del evento consulta los
+`check_in_ticket` comprueba propiedad del evento, ventana de ingreso y estado de
+la entrada antes de marcarla `used` con `checked_in_at`. La decisión usa el reloj
+del servidor después de tomar los bloqueos. El panel del evento consulta los
 estados de entradas periódicamente para reflejar los ingresos.
 
 La cámara requiere HTTPS en producción o `localhost` en desarrollo. La

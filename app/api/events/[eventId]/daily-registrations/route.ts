@@ -1,3 +1,4 @@
+import { createEventTimeFormatter, toLocalDateTime } from "@/lib/date-time";
 import { isUuid } from "@/lib/registrations/validation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { DailyRegistrationCount, DailyRegistrationsResponse } from "@/lib/types";
@@ -6,40 +7,25 @@ type RouteContext = { params: Promise<{ eventId: string }> };
 
 type RegistrationRow = { created_at: string };
 
-const buenosAiresFormatter = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "America/Argentina/Buenos_Aires",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
-
-function getBuenosAiresDate(value: Date) {
-  const parts = buenosAiresFormatter.formatToParts(value);
-  const values = Object.fromEntries(
-    parts
-      .filter((part) => part.type !== "literal")
-      .map((part) => [part.type, part.value]),
-  );
-
-  return `${values.year}-${values.month}-${values.day}`;
-}
-
 function addDay(date: string) {
   const [year, month, day] = date.split("-").map(Number);
   const value = new Date(Date.UTC(year, month - 1, day + 1));
   return value.toISOString().slice(0, 10);
 }
 
-function buildDailyCounts(publishedAt: string, rows: RegistrationRow[]): DailyRegistrationCount[] {
+function buildDailyCounts(publishedAt: string, rows: RegistrationRow[], timeZone: string): DailyRegistrationCount[] {
+  const formatter = createEventTimeFormatter(timeZone);
+  if (!formatter) throw new Error("Invalid event time zone");
+  const eventDay = (value: string) => toLocalDateTime(value, formatter).slice(0, 10);
   const counts = new Map<string, number>();
   for (const row of rows) {
-    const date = getBuenosAiresDate(new Date(row.created_at));
+    const date = eventDay(row.created_at);
     counts.set(date, (counts.get(date) ?? 0) + 1);
   }
 
-  const today = getBuenosAiresDate(new Date());
+  const today = eventDay(new Date().toISOString());
   const days: DailyRegistrationCount[] = [];
-  for (let date = getBuenosAiresDate(new Date(publishedAt)); date <= today; date = addDay(date)) {
+  for (let date = eventDay(publishedAt); date <= today; date = addDay(date)) {
     days.push({ date, registrations: counts.get(date) ?? 0 });
   }
   return days;
@@ -65,7 +51,7 @@ export async function GET(request: Request, { params }: RouteContext) {
 
     const { data: event, error: eventError } = await authenticatedSupabase
       .from("events")
-      .select("published_at")
+      .select("published_at, time_zone")
       .eq("id", eventId)
       .eq("owner_id", user.id)
       .maybeSingle();
@@ -81,7 +67,7 @@ export async function GET(request: Request, { params }: RouteContext) {
       .eq("event_id", eventId);
     if (registrationsError) throw registrationsError;
 
-    response.days = buildDailyCounts(event.published_at, registrations ?? []);
+    response.days = buildDailyCounts(event.published_at, registrations ?? [], event.time_zone);
     return Response.json(response);
   } catch (error) {
     console.error("Daily registrations could not be loaded.", error);

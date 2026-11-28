@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { formatEventDateTime } from "@/lib/date-time";
 import { createAttendeeExportRows } from "@/lib/export/attendees-csv";
 import { createSupabaseClient } from "@/lib/supabase/client";
-import { mapEvent, mapOrganizerRegistration, mapOrganizerTicket, mapTicketType } from "@/lib/supabase/mappers";
+import { eventColumns, mapEvent, mapOrganizerRegistration, mapOrganizerTicket, mapTicketType } from "@/lib/supabase/mappers";
 import type { DailyRegistrationsResponse, Event, OrganizerRegistration, OrganizerTicket, TicketType } from "@/lib/types";
 import { AttendeesCsvButton } from "./attendees-csv-button";
 import { RegistrationChart } from "./registration-chart";
@@ -51,7 +51,7 @@ export default function EventDashboardPage() {
 
       const { data: eventData, error: eventError } = await supabase
         .from("events")
-        .select("id, title, description, starts_at, venue, max_capacity, status")
+        .select(eventColumns)
         .eq("id", eventId)
         .eq("owner_id", user.id)
         .maybeSingle();
@@ -182,7 +182,7 @@ export default function EventDashboardPage() {
           <header className="mt-6">
             <p className="text-sm font-semibold text-violet-300">PANEL DEL EVENTO</p>
             <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">{event.title}</h1>
-            <p className="mt-3 text-zinc-400">{formatEventDateTime(event.startsAt, "full")} · {event.venue}</p>
+            <p className="mt-3 text-zinc-400">{formatEventDateTime(event.startsAt, event.timeZone)} · {event.venue}</p>
             <Link href="/scan" className="primary-button mt-5 inline-block">Escanear entradas</Link>
           </header>
 
@@ -210,7 +210,7 @@ export default function EventDashboardPage() {
               <table className="w-full min-w-[48rem] text-left text-sm">
                 <thead className="border-b border-white/10 text-xs uppercase tracking-wide text-zinc-500"><tr><th className="px-5 py-4">Asistente</th><th className="px-5 py-4">Email</th><th className="px-5 py-4">Entrada</th><th className="px-5 py-4">Ingreso</th><th className="px-5 py-4">Compra</th><th className="px-5 py-4">Acción</th></tr></thead>
                 <tbody>
-                  {hasAttendees ? attendees.map((attendee) => <tr key={attendee.ticketCode} className="border-b border-white/10 last:border-0"><td className="px-5 py-4 font-medium">{attendee.attendeeName}</td><td className="px-5 py-4 text-zinc-300">{attendee.email}</td><td className="px-5 py-4 text-zinc-300">{attendee.ticketTypeName}</td><td className={`px-5 py-4 font-semibold ${attendee.ticketStatus === "used" ? "text-emerald-300" : "text-zinc-400"}`}>{attendee.ticketStatus === "used" ? "Ingresó" : "Pendiente"}</td><td className="px-5 py-4 text-zinc-400">{formatEventDateTime(attendee.purchasedAt, "medium")}</td><td className="px-5 py-4"><button type="button" className="secondary-button whitespace-nowrap" disabled={sendingTicketCode !== null} onClick={() => { void resendTicket(attendee.ticketCode); }} aria-label={`Reenviar entrada a ${attendee.attendeeName} por email`}>{sendingTicketCode === attendee.ticketCode ? "Reenviando…" : "Reenviar entrada"}</button>{resendResult?.ticketCode === attendee.ticketCode && <p role="status" aria-live="polite" className={`mt-2 text-sm ${resendResult.status === "sent" ? "text-emerald-300" : "text-red-200"}`}>{resendResult.status === "sent" ? "Entrada enviada por email." : "No pudimos enviar la entrada. Intentá nuevamente."}</p>}</td></tr>) : <tr><td className="px-5 py-8 text-center text-zinc-400" colSpan={6}>Los asistentes registrados aparecerán aquí.</td></tr>}
+                  {hasAttendees ? attendees.map((attendee) => <tr key={attendee.ticketCode} className="border-b border-white/10 last:border-0"><td className="px-5 py-4 font-medium">{attendee.attendeeName}</td><td className="px-5 py-4 text-zinc-300">{attendee.email}</td><td className="px-5 py-4 text-zinc-300">{attendee.ticketTypeName}</td><td className={`px-5 py-4 font-semibold ${attendee.ticketStatus === "used" ? "text-emerald-300" : "text-zinc-400"}`}>{attendee.ticketStatus === "used" ? "Ingresó" : "Pendiente"}</td><td className="px-5 py-4 text-zinc-400">{formatEventDateTime(attendee.purchasedAt, event.timeZone, "medium")}</td><td className="px-5 py-4"><button type="button" className="secondary-button whitespace-nowrap" disabled={sendingTicketCode !== null} onClick={() => { void resendTicket(attendee.ticketCode); }} aria-label={`Reenviar entrada a ${attendee.attendeeName} por email`}>{sendingTicketCode === attendee.ticketCode ? "Reenviando…" : "Reenviar entrada"}</button>{resendResult?.ticketCode === attendee.ticketCode && <p role="status" aria-live="polite" className={`mt-2 text-sm ${resendResult.status === "sent" ? "text-emerald-300" : "text-red-200"}`}>{resendResult.status === "sent" ? "Entrada enviada por email." : "No pudimos enviar la entrada. Intentá nuevamente."}</p>}</td></tr>) : <tr><td className="px-5 py-8 text-center text-zinc-400" colSpan={6}>Los asistentes registrados aparecerán aquí.</td></tr>}
                 </tbody>
               </table>
             </div>

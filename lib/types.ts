@@ -5,6 +5,10 @@ export type Event = {
   title: string;
   description: string;
   startsAt: string;
+  timeZone: string;
+  registrationClosesAt: string | null;
+  checkInOpensAt: string | null;
+  checkInClosesAt: string | null;
   venue: string;
   maxCapacity: number;
   status: EventStatus;
@@ -50,6 +54,7 @@ export type PublicEvent = {
   title: string;
   description: string;
   startsAt: string;
+  timeZone: string;
   venue: string;
 };
 
@@ -102,7 +107,7 @@ export type PublicTicket = {
   status: "valid" | "used" | "revoke";
   createdAt: string;
   attendee: { name: string; email: string };
-  event: { title: string; startsAt: string; venue: string };
+  event: { title: string; startsAt: string; timeZone: string; venue: string };
   ticketType: { name: string };
 };
 

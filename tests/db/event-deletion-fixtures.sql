@@ -12,12 +12,15 @@ returns uuid language plpgsql as $$
 declare
   event_id uuid;
 begin
-  insert into public.events (owner_id, title, description, starts_at, venue, max_capacity, status)
-  values (owner, event_title, 'Test fixture', now() + interval '7 days', 'Test venue', 4, 'published')
+  insert into public.events (owner_id, title, description, starts_at, venue, max_capacity, status,
+    time_zone, registration_closes_at, check_in_opens_at, check_in_closes_at)
+  values (owner, event_title, 'Test fixture', now() + interval '7 days', 'Test venue', 4, 'draft',
+    'UTC', now() + interval '8 days', now() - interval '1 hour', now() + interval '8 days')
   returning id into event_id;
 
   insert into public.ticket_types (event_id, name, max_capacity)
   values (event_id, 'General', 1), (event_id, 'VIP', 2), (event_id, 'Balcony', 1);
+  update public.events set status = 'published' where id = event_id;
   return event_id;
 end;
 $$;

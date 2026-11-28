@@ -6,6 +6,7 @@
 - Landing pública de eventos en `/` y panel del organizador separado en `/organizador`.
 - Landing pública con carga progresiva, reintento seguro y resumen de disponibilidad por evento.
 - CRUD de eventos propios con estados borrador/publicado.
+- Calendario por evento con zona horaria, cierre explícito del registro y ventana de ingreso. Publicación y republicación con cupo disponible.
 - CRUD de tipos de entrada por evento.
 - Panel privado `/dashboard` para consultar eventos propios, ocupación por tipo de entrada y asistentes registrados.
 - Gráfica diaria de registros desde la publicación en el detalle privado de cada evento.
@@ -24,6 +25,8 @@
 ## Estado actual
 
 La base funcional para crear eventos, registrar asistentes y hacer check-in está implementada. La migración `20261126000010_add_ticket_check_in.sql` se aplicó a la base enlazada de producción.
+
+Las migraciones `20261128000002_event_calendar.sql` y `20261128000003_require_capacity_to_publish_events.sql` se aplicaron a Supabase local para la verificación de los prerrequisitos de portadas.
 
 ## Pendientes o no evidenciados
 

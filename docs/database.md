@@ -18,7 +18,9 @@ El enum `public.event_status` contiene `draft` y `published`. Hay índices para 
 - `owner_id` y `event_id` no pueden cambiarse mediante actualización.
 - La capacidad de una entrada no puede reducirse por debajo de sus registros confirmados.
 - `registrations` impone email normalizado, formato básico, límites de longitud y un índice único `(event_id, email)`.
-- `registration_is_open(event_status, timestamptz)` centraliza la vigencia pública por estado y fecha de Buenos Aires.
+- `events.time_zone` guarda la zona IANA. `registration_closes_at`, `check_in_opens_at` y `check_in_closes_at` son `timestamptz`. La ventana se configura con ambos extremos y apertura anterior al cierre.
+- `registration_is_open(event_status, timestamptz, timestamptz)` compara el instante de consulta con el cierre explícito de un evento publicado. `check_in_is_open(...)` usa apertura inclusiva y cierre exclusivo.
+- Los triggers de publicación validan calendario, aforo global y cupo por tipo al pasar a `published`. La validación de cupo usa la misma transacción y bloquea los tipos existentes mientras comprueba disponibilidad.
 - `get_public_events()` y `get_public_event_registration(uuid)` devuelven datos públicos solo cuando la regla de registro abierto se cumple. La lista pública resume tipos de entrada disponibles y plazas restantes por evento.
 - `create_public_registration(...)` normaliza datos, valida vigencia, duplicados y capacidad, e inserta el registro devolviendo un código de resultado.
 - `create_public_registration(...)` emite atómicamente una entrada después de crear el registro y devuelve su código secreto.
@@ -53,4 +55,6 @@ RLS está habilitado en `events`, `ticket_types` y `registrations`.
 - `20261126000006_fix_ticket_type_capacity_trigger.sql`: aplicada; actualiza la función del trigger de capacidad para consultar `ticket_types`.
 - `20261126000009_add_public_event_availability_summary.sql`: añade a la RPC pública de eventos el resumen de tipos de entrada disponibles y plazas restantes.
 - `20261126000010_add_ticket_check_in.sql`: aplicada; agrega `tickets.checked_in_at` y la RPC autenticada `check_in_ticket`, que comprueba la propiedad del evento y marca el uso de forma atómica.
+- `20261128000002_event_calendar.sql` materializa la zona y el cierre de registro de los eventos existentes. Mantiene pendientes las ventanas de ingreso históricas y actualiza las RPC de consulta, reserva e ingreso.
+- `20261128000003_require_capacity_to_publish_events.sql` exige cupo global y por tipo al publicar o republicar y conserva el estado de los eventos ya publicados.
 - `20261128000001_protect_sold_events.sql`: protege el borrado de eventos con entradas emitidas y comunica el total al panel.

@@ -45,7 +45,7 @@ export default async function PublicRegistrationPage({
             <dl className="mt-9 grid gap-3 sm:grid-cols-2">
               <div className="event-detail-card">
                 <dt className="text-sm text-zinc-500">Fecha y hora</dt>
-                <dd className="mt-2 font-semibold leading-6 text-zinc-100">{formatEventDateTime(event.startsAt)}</dd>
+                <dd className="mt-2 font-semibold leading-6 text-zinc-100">{formatEventDateTime(event.startsAt, event.timeZone)}</dd>
               </div>
               <div className="event-detail-card">
                 <dt className="text-sm text-zinc-500">Lugar</dt>
