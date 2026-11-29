@@ -7,6 +7,7 @@
 - Tailwind CSS `4.3.5` mediante PostCSS; estilos globales en `app/globals.css`.
 - Supabase JS `2.119.2` para autenticación, consultas y RPC.
 - Supabase/PostgreSQL para persistencia, RLS, constraints y funciones SQL.
+- Sharp `0.35.5` para validar portadas en el runtime Node.
 - Recharts está declarado como dependencia, pero no se usa en los módulos
   inspeccionados.
 
@@ -50,7 +51,7 @@
   la entrada por correo con la imagen embebida.
 - `supabase/migrations/`: evolución del esquema, restricciones, funciones y
   políticas RLS.
-- `next.config.ts`: configuración Next.js actualmente vacía.
+- `next.config.ts`: directorio de compilación aislado para las pruebas E2E.
 - `tsconfig.json`: alias `@/*`, JSX React, resolución bundler y modo estricto.
 
 ## Flujo de alto nivel
@@ -64,6 +65,24 @@ vigencia, disponibilidad y unicidad, y valida el calendario y el cupo al publica
 Tras emitirla, el Route Handler obtiene la entrada
 por su código secreto y envía un email con QR inline mediante Resend. La entrada
 pública se consulta exclusivamente por su código secreto.
+
+## Portadas de eventos
+
+El editor de eventos guardados usa `/api/events/[eventId]/cover` con sesión verificada
+y `If-Match` para las escrituras. El servidor valida los bytes de JPEG, PNG y WebP
+estáticos de hasta 5 000 000 bytes. Sube cada archivo a una clave nueva del bucket
+privado y confirma la revisión con una RPC que bloquea el evento.
+
+La cartelera y el registro cargan la imagen por separado en `/portadas/[coverToken]`.
+El handler verifica la vigencia y el cierre explícito en cada GET y transmite el
+objeto validado con `Cache-Control: no-store`. El marcador conserva el espacio
+durante la carga, ante un fallo y en eventos sin portada.
+
+Configurar `SUPABASE_SERVICE_ROLE_KEY` solo en el entorno del servidor. Ejecutar
+`node scripts/reconcile-event-covers.mjs` periódicamente con esa variable y
+`NEXT_PUBLIC_SUPABASE_URL` para reintentar retiros pendientes y limpiar archivos
+que lleguen después del vencimiento de su candidatura. El reconciliador elimina
+los bytes mediante la API de Storage.
 
 ## Control de acceso por QR
 

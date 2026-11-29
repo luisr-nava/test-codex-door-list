@@ -85,6 +85,7 @@ html {
 
 .primary-button { background: #7c3aed; color: white; }
 .primary-button:hover { background: #8b5cf6; }
+.registration-page .primary-button:hover { background: #6d28d9; }
 .secondary-button { background: rgb(255 255 255 / 0.1); color: #e4e4e7; }
 .secondary-button:hover { background: rgb(255 255 255 / 0.16); }
 .primary-button:focus-visible, .secondary-button:focus-visible {

@@ -7,9 +7,9 @@ export default function PublicRegistrationNotFound() {
         <p className="text-sm font-semibold uppercase tracking-[0.2em] text-violet-300">Door List</p>
         <h1 className="mt-4 text-3xl font-bold text-white">Registro no disponible</h1>
         <p className="mt-4 leading-7 text-zinc-400">
-          El evento no existe, todavía no fue publicado o su fecha de registro ya finalizó.
+          Es posible que el evento haya cerrado el registro o que el enlace ya no esté vigente.
         </p>
-        <Link href="/" className="secondary-button mt-7 inline-block">Ir al inicio</Link>
+        <Link href="/" className="secondary-button mt-7 inline-flex min-h-11 items-center">Volver a eventos</Link>
       </section>
     </main>
   );

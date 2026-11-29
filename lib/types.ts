@@ -49,6 +49,21 @@ export type DailyRegistrationsResponse = {
   days: DailyRegistrationCount[];
 };
 
+export type EventCoverState = {
+  revision: string;
+  cover: { altText: string | null } | null;
+};
+
+export type PublicEventCover = {
+  url: string;
+  altText: string;
+};
+
+export type PublicEventCoverProjection = {
+  token: string;
+  altText: string;
+};
+
 export type PublicEvent = {
   id: string;
   title: string;
@@ -56,6 +71,7 @@ export type PublicEvent = {
   startsAt: string;
   timeZone: string;
   venue: string;
+  cover: PublicEventCover | null;
 };
 
 export type PublicEventSummary = PublicEvent & {

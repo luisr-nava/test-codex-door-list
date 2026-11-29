@@ -1,13 +1,22 @@
 import "server-only";
 
+import { eventCoverTokenPattern } from "@/lib/event-covers/limits";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type {
   PublicEvent,
+  PublicEventCoverProjection,
   PublicEventRegistration,
   PublicEventSummary,
   PublicTicket,
   RegistrationResultCode,
 } from "@/lib/types";
+
+type PublicEventRow = Omit<PublicEvent, "cover"> & { cover?: PublicEventCoverProjection | null };
+type PublicEventSummaryRow = PublicEventRow & Omit<PublicEventSummary, keyof PublicEvent>;
+
+function mapEventCover(cover: PublicEventRow["cover"]): PublicEvent["cover"] {
+  return cover ? { url: `/portadas/${cover.token}`, altText: cover.altText } : null;
+}
 
 type RegistrationRpcResult = {
   ok: boolean;
@@ -35,17 +44,13 @@ function isPublicTicket(value: unknown): value is PublicTicket {
   );
 }
 
-function isPublicEventRegistration(value: unknown): value is PublicEventRegistration {
+function isPublicEventRegistration(
+  value: unknown,
+): value is Omit<PublicEventRegistration, "event"> & { event: PublicEventRow } {
   if (!value || typeof value !== "object") return false;
   const candidate = value as Partial<PublicEventRegistration>;
   return Boolean(
-    candidate.event
-      && typeof candidate.event.id === "string"
-      && typeof candidate.event.title === "string"
-      && typeof candidate.event.description === "string"
-      && typeof candidate.event.startsAt === "string"
-      && typeof candidate.event.timeZone === "string"
-      && typeof candidate.event.venue === "string"
+    isPublicEvent(candidate.event)
       && Array.isArray(candidate.ticketTypes)
       && candidate.ticketTypes.every((ticket) => (
         typeof ticket.id === "string"
@@ -55,29 +60,34 @@ function isPublicEventRegistration(value: unknown): value is PublicEventRegistra
   );
 }
 
-function isPublicEvent(value: unknown): value is PublicEvent {
+function isPublicEvent(value: unknown): value is PublicEventRow {
   if (!value || typeof value !== "object") return false;
-  const candidate = value as Partial<PublicEvent>;
+  const candidate = value as Partial<PublicEventRow>;
+  const { cover } = candidate;
   return Boolean(
     typeof candidate.id === "string"
       && typeof candidate.title === "string"
       && typeof candidate.description === "string"
       && typeof candidate.startsAt === "string"
       && typeof candidate.timeZone === "string"
-      && typeof candidate.venue === "string",
+      && typeof candidate.venue === "string"
+      && (cover == null || (
+        typeof cover.token === "string" && eventCoverTokenPattern.test(cover.token)
+        && typeof cover.altText === "string"
+      )),
   );
 }
 
-function isPublicEventSummary(value: unknown): value is PublicEventSummary {
+function isPublicEventSummary(value: unknown): value is PublicEventSummaryRow {
   if (!isPublicEvent(value)) return false;
-  const candidate = value as Partial<PublicEventSummary>;
+  const candidate = value as PublicEventSummaryRow;
   return (
     (candidate.availableTicketTypes === undefined || typeof candidate.availableTicketTypes === "number")
     && (candidate.remainingCapacity === undefined || typeof candidate.remainingCapacity === "number")
   );
 }
 
-export async function getPublicEvents() {
+export async function getPublicEvents(): Promise<PublicEventSummary[]> {
   const supabase = createSupabaseServerClient();
   const { data, error } = await supabase.rpc("get_public_events");
 
@@ -86,10 +96,10 @@ export async function getPublicEvents() {
     throw new Error("The public events response has an invalid shape.");
   }
 
-  return data;
+  return data.map((event) => ({ ...event, cover: mapEventCover(event.cover) }));
 }
 
-export async function getPublicEventRegistration(eventId: string) {
+export async function getPublicEventRegistration(eventId: string): Promise<PublicEventRegistration | null> {
   const supabase = createSupabaseServerClient();
   const { data, error } = await supabase.rpc("get_public_event_registration", {
     p_event_id: eventId,
@@ -101,7 +111,7 @@ export async function getPublicEventRegistration(eventId: string) {
     throw new Error("The public event registration response has an invalid shape.");
   }
 
-  return data;
+  return { ...data, event: { ...data.event, cover: mapEventCover(data.event.cover) } };
 }
 
 export async function createPublicRegistration(input: {

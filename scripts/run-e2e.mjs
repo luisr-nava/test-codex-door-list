@@ -68,6 +68,7 @@ const result = spawnSync(command, {
     ...process.env,
     E2E_SUPABASE_URL: apiUrl.toString(),
     E2E_SUPABASE_PUBLISHABLE_KEY: status.PUBLISHABLE_KEY,
+    E2E_SUPABASE_SERVICE_ROLE_KEY: status.SERVICE_ROLE_KEY,
     E2E_ORGANIZER_EMAIL: email,
     E2E_ORGANIZER_PASSWORD: password,
   },

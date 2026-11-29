@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { EventCover } from "@/components/event-cover";
 import { formatEventDateTime } from "@/lib/date-time";
 import { getPublicEventRegistration } from "@/lib/registrations/data";
 import { RegistrationForm } from "./registration-form";
@@ -19,53 +20,44 @@ export default async function PublicRegistrationPage({
   if (!registration) notFound();
 
   const { event, ticketTypes } = registration;
-  const availableCount = ticketTypes.filter((ticket) => ticket.remainingCapacity > 0).length;
 
   return (
     <main className="registration-page min-h-screen px-5 py-8 sm:px-8 sm:py-12">
       <div className="mx-auto max-w-6xl">
-        <header className="flex items-center justify-between gap-4">
-          <div>
-            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-violet-300">Door List</p>
-            <p className="mt-1 text-sm text-zinc-500">Registro de asistentes</p>
-          </div>
-          <span className="rounded-full border border-emerald-300/20 bg-emerald-300/[0.07] px-3 py-1.5 text-sm font-medium text-emerald-300">
-            Registro abierto
-          </span>
+        <header className="border-b border-white/10 pb-3">
+          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-violet-300">Door List</p>
+          <p className="mt-1 text-sm text-zinc-400">Registro de asistentes</p>
         </header>
 
-        <div className="mt-10 grid items-start gap-8 lg:grid-cols-[minmax(0,1.08fr)_minmax(22rem,0.72fr)] lg:gap-12">
-          <section className="pt-3 lg:sticky lg:top-10">
-            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-violet-300">Estás invitado</p>
-            <h1 className="mt-4 max-w-3xl text-4xl font-bold leading-tight tracking-[-0.035em] text-white sm:text-5xl lg:text-6xl">
+        <RegistrationForm
+          key={event.id}
+          eventId={event.id}
+          eventTitle={event.title}
+          initialTicketTypes={ticketTypes}
+          eventDetails={<>
+            <h1 className="break-words text-4xl font-bold leading-tight tracking-[-0.035em] text-white sm:text-5xl">
               {event.title}
             </h1>
-            <p className="mt-6 max-w-2xl text-lg leading-8 text-zinc-300">{event.description}</p>
 
-            <dl className="mt-9 grid gap-3 sm:grid-cols-2">
-              <div className="event-detail-card">
-                <dt className="text-sm text-zinc-500">Fecha y hora</dt>
-                <dd className="mt-2 font-semibold leading-6 text-zinc-100">{formatEventDateTime(event.startsAt, event.timeZone)}</dd>
+            <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
+              <div className="min-w-0">
+                <dt className="text-sm text-zinc-400">Fecha y hora</dt>
+                <dd className="mt-1 text-pretty font-semibold leading-6 text-zinc-100">
+                  <time dateTime={event.startsAt}>{formatEventDateTime(event.startsAt, event.timeZone)}</time>
+                </dd>
               </div>
-              <div className="event-detail-card">
-                <dt className="text-sm text-zinc-500">Lugar</dt>
-                <dd className="mt-2 font-semibold leading-6 text-zinc-100">{event.venue}</dd>
+              <div className="min-w-0">
+                <dt className="text-sm text-zinc-400">Lugar</dt>
+                <dd className="mt-1 break-words font-semibold leading-6 text-zinc-100">{event.venue}</dd>
               </div>
             </dl>
 
-            <p className="mt-5 text-sm text-zinc-500">
-              {availableCount > 0
-                ? `${availableCount} ${availableCount === 1 ? "tipo de entrada disponible" : "tipos de entrada disponibles"}`
-                : "Sin entradas disponibles en este momento"}
-            </p>
-          </section>
-
-          <RegistrationForm
-            eventId={event.id}
-            eventTitle={event.title}
-            initialTicketTypes={ticketTypes}
-          />
-        </div>
+          </>}
+          eventMedia={<>
+            <EventCover cover={event.cover} />
+            {event.description && <p className="max-w-2xl break-words leading-7 text-zinc-300">{event.description}</p>}
+          </>}
+        />
       </div>
     </main>
   );

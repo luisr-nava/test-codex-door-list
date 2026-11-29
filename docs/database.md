@@ -7,6 +7,8 @@
 - `public.registrations`: registro de asistente perteneciente a `events` y a `ticket_types`. La FK compuesta `(ticket_type_id, event_id)` garantiza que la entrada corresponda al evento; al borrar el evento, sus registros se eliminan en cascada.
 - `public.events.published_at`: fecha de la última publicación del evento, utilizada como inicio de la serie diaria del panel.
 - `public.tickets`: entradas emitidas para un único registro mediante `registration_id` único. Contiene un código único de 64 caracteres hexadecimales, estado `valid`, `used` o `revoke` y timestamp de emisión; solo el propietario del evento asociado puede leerlas.
+- `public.event_covers`: estado opcional por evento, con revisión, token único, MIME, tamaño y texto alternativo. El borrado del evento elimina la fila en cascada.
+- `public.event_cover_objects`: registro interno de candidatos, claves activas y claves retiradas. Conserva las claves retiradas para detectar cargas tardías en el bucket privado `event-covers`.
 
 El enum `public.event_status` contiene `draft` y `published`. Hay índices para propietarios de eventos, eventos publicados por fecha, tipos por evento, registros por evento y registros por tipo.
 
@@ -35,6 +37,7 @@ RLS está habilitado en `events`, `ticket_types` y `registrations`.
 - `registrations`: sin privilegios directos para `anon`; usuarios autenticados pueden leer únicamente registros de sus eventos. La creación pública ocurre exclusivamente mediante la RPC con `security definer`.
 - `tickets`: sin privilegios directos para `anon`; los usuarios autenticados solo pueden leer tickets de eventos propios mediante RLS. La lectura pública por código ocurre exclusivamente mediante `get_public_ticket(text)`.
 - Las RPC públicas tienen ejecución concedida a `anon` y `authenticated`, mientras que sus privilegios directos sobre `registrations` permanecen revocados.
+- Las tablas de portadas tienen RLS y carecen de permisos directos para clientes. Las RPC internas se ejecutan con `service_role` desde el servidor. Las mutaciones confirman propietario y revisión bajo bloqueo del evento. El retiro físico reclama claves en PostgreSQL y borra mediante la API de Storage.
 
 ## Protección al eliminar eventos
 
@@ -58,3 +61,4 @@ RLS está habilitado en `events`, `ticket_types` y `registrations`.
 - `20261128000002_event_calendar.sql` materializa la zona y el cierre de registro de los eventos existentes. Mantiene pendientes las ventanas de ingreso históricas y actualiza las RPC de consulta, reserva e ingreso.
 - `20261128000003_require_capacity_to_publish_events.sql` exige cupo global y por tipo al publicar o republicar y conserva el estado de los eventos ya publicados.
 - `20261128000001_protect_sold_events.sql`: protege el borrado de eventos con entradas emitidas y comunica el total al panel.
+- `20261128000600_add_event_covers.sql`: crea las tablas y el bucket privado, extiende las lecturas públicas y define las transacciones de revisión y retiro.

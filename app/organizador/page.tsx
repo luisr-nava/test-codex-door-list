@@ -19,6 +19,8 @@ import {
   toTicketTypeRecord,
 } from "@/lib/supabase/mappers";
 import type { Event, TicketType } from "@/lib/types";
+import { maxEventCoverBytes } from "@/lib/event-covers/limits";
+import { EventCoverEditor } from "./event-cover-editor";
 
 const emptyEvent = {
   title: "",
@@ -47,6 +49,12 @@ const timeZones = Array.from(new Set([initialEventTimeZone, "UTC", ...Intl.suppo
 function selectedInstant(choices: string[], selected?: string) {
   if (choices.length === 1) return choices[0];
   return selected && choices.includes(selected) ? selected : null;
+}
+
+function encodeCoverAltText(text: string) {
+  const bytes = new TextEncoder().encode(text);
+  return btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(""))
+    .replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 }
 
 function readableError(error: { message: string } | null) {
@@ -84,6 +92,8 @@ export default function OrganizerPage() {
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [editingEventId, setEditingEventId] = useState<string | null>(null);
   const [eventForm, setEventForm] = useState(emptyEvent);
+  const [coverFile, setCoverFile] = useState<File | null>(null);
+  const [coverAltText, setCoverAltText] = useState("");
   const [timeChoices, setTimeChoices] = useState<TimeChoices>({});
   const [ticketForm, setTicketForm] = useState({
     id: "",
@@ -208,6 +218,8 @@ export default function OrganizerPage() {
     }
     setTimeChoices(choices);
     setEditingEventId(event.id);
+    setCoverFile(null);
+    setCoverAltText("");
     setEventForm({
       title: event.title,
       description: event.description,
@@ -226,6 +238,8 @@ export default function OrganizerPage() {
   function startNewEvent() {
     setEditingEventId(null);
     setEventForm(emptyEvent);
+    setCoverFile(null);
+    setCoverAltText("");
     setTimeChoices({});
     setMessage("");
   }
@@ -281,6 +295,10 @@ export default function OrganizerPage() {
 
   async function saveEvent(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!editingEvent && coverFile && coverFile.size > maxEventCoverBytes) {
+      setMessage("Elegí una imagen de hasta 5 MB.");
+      return;
+    }
     const resolved: Record<CalendarField, string | null> = {
       startsAt: null, registrationClosesAt: null, checkInOpensAt: null, checkInClosesAt: null,
     };
@@ -319,14 +337,63 @@ export default function OrganizerPage() {
     try {
       const result = editingEvent
         ? await supabase.from("events").update(payload).eq("id", editingEvent.id)
-        : await supabase.from("events").insert(payload);
+        : await supabase.from("events").insert(payload).select("id").single();
       if (result.error) {
         setMessage(readableError(result.error));
         return;
       }
+      const createdEventId = editingEvent ? null : result.data?.id ?? null;
+      if (!editingEvent && !createdEventId) {
+        setMessage("El evento pudo guardarse, pero no pudimos recuperar su identificador. Recargá la página antes de volver a intentarlo.");
+        return;
+      }
+      if (createdEventId && coverFile) {
+        const { data: { session: currentSession } } = await supabase.auth.getSession();
+        if (!currentSession) {
+          await loadOrganizerData();
+          setEditingEventId(createdEventId);
+          setMessage("El evento se creó, pero no pudimos guardar la portada porque la sesión terminó. Volvé a iniciar sesión y elegí la imagen desde el editor de portada.");
+          return;
+        }
+        const headers = new Headers({
+          Authorization: `Bearer ${currentSession.access_token}`,
+          "Content-Type": coverFile.type || "application/octet-stream",
+          "Event-Cover-Alt": encodeCoverAltText(coverAltText),
+        });
+        let coverFailure: string | null = null;
+        try {
+          const coverEndpoint = `/api/events/${createdEventId}/cover`;
+          const stateResponse = await fetch(coverEndpoint, { headers: { Authorization: `Bearer ${currentSession.access_token}` } });
+          if (!stateResponse.ok) {
+            const failure = await stateResponse.json().catch(() => null) as { error?: string } | null;
+            throw new Error(failure?.error ?? "No pudimos preparar la portada. Volvé a elegirla en el editor de portada.");
+          }
+          const coverState = await stateResponse.json() as { revision: string };
+          headers.set("If-Match", `"${coverState.revision}"`);
+          const coverResponse = await fetch(coverEndpoint, {
+            method: "PUT",
+            headers,
+            body: coverFile,
+          });
+          if (!coverResponse.ok) {
+            const failure = await coverResponse.json().catch(() => null) as { error?: string } | null;
+            coverFailure = failure?.error ?? "Podés volver a elegirla en el editor de portada.";
+          }
+        } catch {
+          coverFailure = "No pudimos preparar o guardar la portada. Volvé a elegirla en el editor de portada.";
+        }
+        if (coverFailure) {
+          await loadOrganizerData();
+          setEditingEventId(createdEventId);
+          setMessage(`El evento se creó, pero la portada no se guardó. ${coverFailure}`);
+          return;
+        }
+      }
       await loadOrganizerData();
       setEditingEventId(null);
       setEventForm(emptyEvent);
+      setCoverFile(null);
+      setCoverAltText("");
       setTimeChoices({});
       setMessage(editingEvent ? "Evento actualizado." : "Evento creado.");
     } catch {
@@ -666,6 +733,30 @@ export default function OrganizerPage() {
                 </select>
               </label>
             </div>
+            {!editingEvent && (
+              <fieldset className="mt-5 border-t border-white/10 pt-4">
+                <legend className="pr-2 text-sm font-semibold text-zinc-100">Portada del evento</legend>
+                <label className="mt-3 block text-sm font-medium text-zinc-200" htmlFor="new-event-cover">
+                  Elegir una imagen (opcional)
+                  <input
+                    id="new-event-cover"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    aria-describedby="new-event-cover-help"
+                    className="field file:mr-3 file:font-semibold file:text-violet-300"
+                    onChange={(e) => setCoverFile(e.target.files?.[0] ?? null)}
+                  />
+                  <span id="new-event-cover-help" className="mt-2 block text-sm text-zinc-400">JPEG, PNG o WebP estático de hasta 5 MB.</span>
+                </label>
+                {coverFile && (
+                  <label className="mt-5 block text-sm font-medium text-zinc-200" htmlFor="new-event-cover-alt">
+                    Texto alternativo
+                    <input id="new-event-cover-alt" className="field" value={coverAltText} onChange={(e) => setCoverAltText(e.target.value)} aria-describedby="new-event-cover-alt-help" />
+                    <span id="new-event-cover-alt-help" className="mt-2 block text-sm text-zinc-400">Describí la imagen. Si lo dejás en blanco, se usará el título del evento.</span>
+                  </label>
+                )}
+              </fieldset>
+            )}
             <div className="mt-6 flex flex-wrap gap-3">
               <button disabled={saving} className="primary-button">
                 {saving ? "Guardando…" : "Guardar evento"}
@@ -682,7 +773,12 @@ export default function OrganizerPage() {
             </div>
             {!editingEvent && <p className="mt-3 text-sm text-zinc-400">Guardá el borrador para crear un tipo de entrada con cupo antes de publicar.</p>}
           </form>
-          <section className="rounded-3xl border border-white/10 bg-white/[0.055] p-6 sm:p-8">
+          {editingEvent && (
+            <div className="xl:col-start-1">
+              <EventCoverEditor key={editingEvent.id} eventId={editingEvent.id} accessToken={session.access_token} />
+            </div>
+          )}
+          <section className="rounded-3xl border border-white/10 bg-white/[0.055] p-6 sm:p-8 xl:col-start-2 xl:row-start-1 xl:row-span-2">
             <h2 className="text-xl font-bold">Nuevos tipos de entrada</h2>
             {!events.length ? (
               <p className="mt-4 text-zinc-400">

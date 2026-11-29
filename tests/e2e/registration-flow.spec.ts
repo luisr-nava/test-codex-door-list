@@ -2,6 +2,7 @@ import { createServer, type Server } from "node:http";
 import { once } from "node:events";
 import { test, expect } from "@playwright/test";
 import { cleanOrganizerEvent } from "../db/event-fixture.mjs";
+import { openOrganizer } from "./event-deletion-support";
 
 type EmailPayload = {
   to: string[];
@@ -39,13 +40,7 @@ test("publicar, registrar, recibir la entrada y validar el ingreso", async ({ pa
   const attendeeEmail = `asistente-${unique}@example.test`;
 
   try {
-    await page.goto("/organizador");
-    if (await page.getByRole("button", { name: "Ingresar" }).isVisible()) {
-      await page.getByLabel("Correo").fill(process.env.E2E_ORGANIZER_EMAIL!);
-      await page.getByLabel("Contraseña").fill(process.env.E2E_ORGANIZER_PASSWORD!);
-      await page.getByRole("button", { name: "Ingresar" }).click();
-    }
-    await expect(page.getByRole("heading", { name: "Eventos", exact: true })).toBeVisible();
+    await openOrganizer(page);
 
     const eventForm = page.locator("form").filter({ has: page.getByRole("heading", { name: "Nuevo evento" }) });
     await eventForm.getByLabel("Título").fill(eventTitle);
@@ -91,7 +86,7 @@ test("publicar, registrar, recibir la entrada y validar el ingreso", async ({ pa
 
     await page.goto(registrationUrl!);
     await expect(page.getByRole("heading", { name: eventTitle })).toBeVisible();
-    await page.getByLabel("Tipo de entrada").selectOption({ label: `${ticketType} · 2 disponibles` });
+    await expect(page.getByText(`${ticketType} · 2 disponibles`)).toBeVisible();
     await page.getByLabel("Nombre").fill(attendeeName);
     await page.getByLabel("Email").fill(attendeeEmail);
     const registrationResponse = page.waitForResponse((response) =>
