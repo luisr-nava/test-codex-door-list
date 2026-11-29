@@ -111,3 +111,14 @@ Si usas un proyecto Supabase alojado en lugar de `supabase start`, configura en
 migraciones del repositorio. Un `supabase start` local no modifica ese proyecto
 remoto.
 
+### Seed de eventos de producción
+
+`npm run seed:production` reemplaza los eventos existentes por seis eventos
+publicados de ejemplo, con fechas aleatorias de 2027, cupo y una entrada
+`General` disponible. Conserva las cuentas de organizador y borra los datos
+dependientes de los eventos. El comando está fijado al proyecto de producción y
+requiere `NEXT_PUBLIC_SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` en `.env.local`.
+La clave de servicio es privada y nunca debe llevar el prefijo `NEXT_PUBLIC_`.
+El seed se cancela si encuentra más de un organizador o entradas emitidas; si no
+hay eventos desde los que obtener el organizador, requiere `SEED_OWNER_ID`.
+

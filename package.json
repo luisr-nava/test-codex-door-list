@@ -9,7 +9,8 @@
     "lint": "tsc --noEmit",
     "test": "node --test tests/attendees-export.test.mjs",
     "test:e2e": "node scripts/run-e2e.mjs",
-    "test:e2e:playwright": "playwright test"
+    "test:e2e:playwright": "playwright test",
+    "seed:production": "node --env-file=.env.local scripts/seed-production.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",
@@ -19,7 +20,8 @@
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "recharts": "^3.11.1"
+    "recharts": "^3.11.1",
+    "sharp": "0.35.5"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
