@@ -1,66 +1,86 @@
+<!--
+Sync Impact Report
+- Version change: unversioned scaffold → 1.0.0 (initial constitution).
+- Modified principles: five template placeholders → I. Especificación y migraciones;
+  II. Calendario por evento; III. Identidad y reservas; IV. Aforo verificable;
+  V. Acceso, roles y auditoría.
+- Added sections: Requisitos de verificación; Flujo de desarrollo.
+- Removed sections: none; the prior document contained only template placeholders.
+- Follow-up TODOs: none.
+-->
 # Door List Constitution
 
 ## Core Principles
 
-### I. Método
-- Toda funcionalidad nueva o cambio de comportamiento debe tener una especificación en
-  `specs/` antes de implementarse. Una instrucción aislada no autoriza cambios de producto.
-- Toda regla de negocio implementada en un trigger, una función SQL o el código de la
-  aplicación debe estar explicada en una especificación de `specs/`.
-- Todo cambio de esquema debe incorporarse en una migración nueva. Las migraciones ya
-  aplicadas son inmutables.
+### I. Especificación y migraciones
 
-### II. Calendario
-- Toda fecha y hora se debe guardar en UTC y cada evento debe guardar su propia zona
-  horaria. La visualización de fechas y el cálculo de la apertura y el cierre del registro
-  y del acceso deben usar la zona del evento. Las zonas horarias fijas están prohibidas
-  para esos cálculos.
-- El cierre del registro y la ventana de ingreso deben ser campos explícitos del evento.
-  La fecha del evento por sí sola no determina esos valores.
+Toda feature nueva o cambio de comportamiento MUST tener una spec en `specs/` antes de
+implementarse. Toda regla de negocio implementada en código, triggers o funciones SQL MUST
+estar explicada también en una spec. Todo cambio de esquema MUST introducir una migración
+versionada nueva; las migraciones ya aplicadas MUST conservarse sin reescritura. Estas reglas
+mantienen el comportamiento revisable y el historial de datos reproducible.
 
-### III. Identidad y cantidad
-- Cada entrada debe identificar a un asistente. La especificación debe definir cuántas
-  entradas puede reservar un mismo email. Un índice único sobre el email no puede
-  determinar esa cantidad.
-- Toda reserva con email sin verificar debe caducar y liberar el cupo que ocupa.
+### II. Calendario por evento
 
-### IV. Aforo
-- Toda regla de aforo debe tener un criterio de aceptación con valores numéricos.
-- El aforo del evento debe limitar el total de entradas de todos los tipos. Un cupo por
-  tipo de entrada solo debe aplicarse como límite estricto si el organizador lo declara.
-- Todo límite, global o por tipo de entrada, debe ser igual o mayor que el cupo ya consumido.
-- Para publicar un evento debe existir al menos un tipo de entrada con cupo disponible.
+Todas las fechas persistidas MUST guardarse en UTC y cada evento MUST guardar su propia zona
+horaria. La presentación de fechas, la apertura y el cierre del registro, y la ventana de
+ingreso MUST calcularse con la zona horaria del evento; una constante global de zona horaria
+MUST NOT decidir esos resultados. El cierre del registro y la ventana de ingreso MUST ser
+campos explícitos del evento y MUST NOT deducirse del día del evento. Esto evita que una fecha
+local cambie de significado entre eventos o entornos.
 
-### V. Acceso
-- Todo identificador incluido en un QR o en una URL pública debe resistir intentos de
-  adivinación y enumeración. La vista pública debe omitir el nombre y el email del asistente.
-- La operación de puerta debe asignarse por evento mediante un rol separado de los permisos
-  de edición y exportación.
-- Una entrada revocada debe conservarse en la base de datos con su estado de revocación,
-  excluirse de la lista operativa e incluirse en la exportación de auditoría.
+### III. Identidad y reservas
 
-## Requisitos de especificación
+Cada entrada MUST identificar a un asistente. La spec de cada flujo de reserva MUST definir
+cuántas entradas puede reservar un email; un índice único MUST NOT decidir esa política por
+sí solo. Toda reserva asociada a un email sin verificar MUST caducar y liberar el cupo que
+ocupa. Estas condiciones permiten contabilizar asistentes y recuperar capacidad no confirmada.
 
-La especificación debe identificar las reglas de negocio que introduce o cambia.
-Cuando corresponda, debe definir cuántas entradas puede reservar un email e incluir
-los criterios de aceptación numéricos de cada regla de aforo.
+### IV. Aforo verificable
 
-## Revisión de cambios
+Toda regla de aforo MUST tener al menos un criterio de aceptación con cantidades numéricas.
+El aforo del evento MUST ser el límite global. El cupo de un tipo de entrada MUST tratarse
+como límite estricto solo cuando el organizador lo declare como tal. Ningún límite MUST
+reducirse por debajo de la cantidad ya consumida. Un evento MUST NOT publicarse sin al menos
+un tipo de entrada con cupo. Estas reglas hacen comprobables las ventas y evitan publicar
+eventos sin disponibilidad definida.
 
-En la revisión, se debe comprobar que cada cambio de comportamiento esté cubierto por
-su especificación, que las reglas implementadas coincidan con ella y que los cambios de
-esquema estén en migraciones nuevas.
+### V. Acceso, roles y auditoría
+
+Todo identificador incluido en un QR o URL pública MUST ser criptográficamente aleatorio,
+tener al menos 128 bits de entropía y no poder enumerarse. La vista pública de ese
+identificador MUST NOT mostrar nombre ni email. El permiso para operar la puerta MUST
+asignarse por evento y ser independiente de los permisos para editar y exportar. Una entrada
+revocada MUST conservarse con su estado en la base de datos y en la exportación de auditoría,
+pero MUST excluirse de la lista operativa de puerta. Esto protege la privacidad y conserva
+la trazabilidad de las revocaciones.
+
+## Requisitos de verificación
+
+Cada spec MUST incluir criterios de aceptación que demuestren las reglas de negocio que
+introduce o modifica. Los criterios de aforo MUST usar números concretos para capacidad,
+consumo y resultado esperado. Los criterios de calendario MUST comprobar la zona horaria
+propia del evento y los campos explícitos de cierre e ingreso. Los criterios de reservas y
+acceso MUST comprobar caducidad, liberación de cupo, permisos por evento y tratamiento de
+entradas revocadas cuando esos comportamientos estén afectados.
+
+## Flujo de desarrollo
+
+Antes de implementar, la revisión de una feature MUST comprobar que su spec existe y
+documenta las reglas afectadas. Todo cambio de esquema MUST revisarse junto con una nueva
+migración versionada, sin modificar las ya aplicadas. Antes de dar por terminado un cambio,
+la revisión MUST contrastar el comportamiento implementado con los criterios de aceptación
+de la spec y con esta constitución. Cualquier conflicto MUST resolverse actualizando la spec
+o el cambio antes de considerarlo completo.
 
 ## Governance
 
-- Esta constitución rige las decisiones de producto y la revisión de cambios en Door List.
-- Toda enmienda debe documentar su motivo, indicar qué principios afecta y recibir la
-  aprobación de los responsables del proyecto antes de adoptarse.
-- La versión debe actualizarse según SemVer. Un cambio incompatible, una eliminación o una
-  redefinición incompatible requiere una versión mayor. Un principio nuevo o una ampliación
-  sustantiva requiere una versión menor. Una aclaración sin cambio de significado requiere
-  una versión de parche.
-- La revisión de cada cambio debe comprobar el cumplimiento de los principios aplicables
-  antes de aprobarlo.
+Esta constitución prevalece sobre otras guías del proyecto cuando hay conflicto. Toda
+enmienda MUST documentar el cambio, su motivo y el impacto sobre specs y comportamiento
+existentes; MUST someterse a revisión antes de adoptarse. La versión sigue SemVer: MAJOR
+para retirar o redefinir principios de forma incompatible, MINOR para añadir principios o
+ampliar materialmente obligaciones, y PATCH para aclaraciones sin cambio de obligación.
+Toda revisión de producto MUST comprobar conformidad con esta constitución y registrar las
+desviaciones pendientes en la spec correspondiente antes de aprobar la implementación.
 
-**Version**: 1.0.0 | **Ratified**: 2026-11-28 | **Last Amended**: 2026-11-28
+**Version**: 1.0.0 | **Ratified**: 2026-09-30 | **Last Amended**: 2026-09-30

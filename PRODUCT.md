@@ -8,51 +8,37 @@ web
 
 ## Users
 
-- Organizadores de eventos pequeños y medianos que necesitan crear, publicar y gestionar sus eventos, tipos de entrada, aforo y asistentes.
-- Asistentes que abren un enlace puntual para registrarse y consultar su entrada.
+Los organizadores de eventos pequeños y medianos gestionan y supervisan sus eventos. Los asistentes abren un enlace público una sola vez para registrar sus datos y obtener su entrada.
 
 ## Product Purpose
 
-Door List permite registrar asistentes a eventos y operar el acceso de forma ágil. El producto cubre la creación y publicación de eventos, el registro público, la emisión de entradas con QR y la consulta de asistentes para que el ingreso al evento sea rápido.
+Door List permite publicar eventos, registrar asistentes y emitir entradas digitales. Su objetivo es que el registro sea sencillo para el asistente y que el control de acceso en la puerta sea rápido para el organizador.
 
 ## Positioning
 
-Una plataforma operativa de registro para eventos pequeños y medianos: hace fácil que los asistentes se registren desde un enlace y prepara una operación de check-in rápida en la puerta.
+Una plataforma ágil de registro para eventos pequeños y medianos que conecta una inscripción pública de baja fricción con una lista y validación de entradas preparadas para operar en la puerta.
 
 ## Operating Context
 
-- Los organizadores configuran eventos, aforo y tipos de entrada desde el panel privado.
-- Los asistentes se registran una sola vez desde un enlace público y reciben una entrada con QR.
-- La operación de acceso ocurre en la puerta del evento, donde la velocidad de consulta y check-in es prioritaria.
+Los organizadores crean y publican eventos, consultan el registro de asistentes y trabajan con la lista de entradas durante el acceso. Los asistentes acceden desde un enlace compartido, eligen un tipo de entrada y reciben una entrada digital.
 
 ## Capabilities and Constraints
 
-- Los eventos tienen título, descripción, fecha, lugar, aforo y estado de borrador o publicado.
-- Cada evento puede tener tipos de entrada cuya capacidad total no supera el aforo.
-- El registro público requiere elegir una entrada disponible, nombre y correo; evita registros duplicados por evento y controla disponibilidad.
-- Cada registro confirmado emite una entrada con código secreto, QR y estado `valid`, `used` o `revoke`.
-- El acceso de organizadores requiere autenticación; cada uno solo administra sus propios eventos y asistentes.
-- No se evidencian pagos ni cancelaciones como capacidades actuales.
-
-## Brand Commitments
-
-- La experiencia debe ser directa y operativa.
-- La interfaz no debe incorporar decoración que estorbe durante la operación en puerta.
+- Eventos con fecha, sede, descripción, capacidad y estado de publicación.
+- Tipos de entrada con capacidad independiente.
+- Registro público de asistentes y emisión de entradas con código.
+- Panel de organización, exportación de asistentes y métricas de registros por día.
+- La interfaz debe ser directa y operativa; no debe añadir decoración que dificulte el trabajo en la puerta.
 
 ## Evidence on Hand
 
-- Implementación de landing pública, panel de organizador, registro público, entrada con QR y panel de asistentes en el repositorio.
-- Las reglas de registro, aforo, entradas y permisos están documentadas en `docs/business-rules.md`.
-- No hay evidencia de pagos, cancelaciones, testimonios, clientes o métricas que futuras superficies deban inventar.
+- Implementación existente de la página pública de eventos, registro, entradas y panel del organizador en `app/`.
+- Esquema y capacidades de datos en `supabase/migrations/`.
+- No hay testimonios, casos de estudio ni activos de marca documentados; no deben fabricarse.
 
 ## Product Principles
 
-1. El registro del asistente debe requerir el mínimo esfuerzo necesario.
-2. La operación del organizador debe ser clara y rápida, especialmente cerca del acceso al evento.
-3. La disponibilidad y el aforo deben ser confiables incluso ante registros simultáneos.
-4. Cada asistente consulta su entrada de forma privada mediante un enlace seguro.
-5. La interfaz prioriza utilidad y lectura inmediata por encima de la decoración.
-
-## Accessibility & Inclusion
-
-La interfaz debe mantener legibilidad y acciones identificables en contextos operativos de alta velocidad, como la puerta de un evento.
+1. Reducir la fricción para que un asistente se registre desde un enlace en una única visita.
+2. Hacer que la información relevante del evento y la entrada sea inmediata de comprobar.
+3. Priorizar velocidad, claridad y fiabilidad durante la operación presencial.
+4. Mantener las herramientas del organizador proporcionadas a las necesidades de eventos pequeños y medianos.
