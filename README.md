@@ -3,6 +3,41 @@
 Aplicación para publicar eventos, registrar asistentes, emitir entradas con QR y
 controlar el ingreso. Usa Next.js, Supabase y Resend.
 
+## Uso de agentes durante el desarrollo
+
+El repositorio incorpora tres perfiles de agentes especializados de Codex en
+[`.codex/agents/`](.codex/agents/). Cada perfil define qué tareas puede asumir,
+qué archivos puede editar y cuándo debe coordinar cambios compartidos con el
+agente principal. Todos siguen las instrucciones de [`AGENTS.md`](AGENTS.md).
+
+| Agente | Responsabilidad | Trabajo relacionado en Door List |
+| --- | --- | --- |
+| [`door_accessibility`](.codex/agents/door_accessibility.toml) | Accesibilidad en `/scan`, lectura de QR, ingreso manual y búsqueda de asistentes. Revisa teclado, foco y mensajes de validación. | [Búsqueda por correo en puerta](docs/features/door-email-search.md). |
+| [`ticket_email`](.codex/agents/ticket_email.toml) | Emisión de entradas con QR, entrega por correo y reenvío desde el panel. El reenvío conserva el código y el estado de la entrada. | [Reenvío de entradas desde el panel](docs/features/resend-ticket.md). |
+| [`e2e_testing`](.codex/agents/e2e_testing.toml) | Pruebas con Playwright y Supabase local, con datos de prueba aislados y correo simulado. | [Pruebas de registro, entrega de la entrada y control de ingreso](tests/e2e/README.md). |
+
+Para usar un perfil, pídele a Codex que delegue una tarea concreta por nombre.
+Por ejemplo, «Delegá a `door_accessibility` la revisión del foco y la navegación
+por teclado en `/scan`». El agente principal coordina los cambios que afectan a
+varios perfiles y revisa el diff y las verificaciones antes de cerrar la tarea.
+
+## Diseño y desarrollo guiado por especificaciones
+
+El flujo de trabajo combina **Impeccable**, **GitHub Spec Kit** y **SDD**
+(desarrollo guiado por especificaciones). Impeccable se utiliza para tareas de
+diseño y experiencia de usuario, con el skill del repositorio en
+[`.agents/skills/impeccable/`](.agents/skills/impeccable/). Spec Kit organiza el
+ciclo de una funcionalidad desde su especificación hasta la planificación,
+las tareas y la implementación, usando sus skills en
+[`.agents/skills/`](.agents/skills/). Los artefactos y la configuración de Spec
+Kit viven en [`.specify/`](.specify/).
+
+Para una funcionalidad que requiera SDD, se documentan primero sus requisitos
+en una especificación y se avanza por los artefactos de plan y tareas antes de
+implementar. Se aplican solo las etapas pertinentes al alcance del cambio; el
+agente principal coordina la implementación y la revisión con los perfiles
+especializados cuando corresponda.
+
 ## Requisitos
 
 - Node.js 20.9 o posterior y npm.
